@@ -1,0 +1,73 @@
+schema_version: 2
+datasets:
+- path: datasets/mind2act-parity
+n_concurrent_trials: 1
+n_samples: 1
+agents:
+- base_url: http://model-gateway:18765/anthropic
+  extra_allowed_hosts:
+  - model-gateway
+  kwargs:
+    allowed_tools: Bash,Read,Write,Edit
+    append_system_prompt: 'Time management: this session has a hard wall limit of 1800 seconds
+      and 150 turns. A clock will send reminders after 900 seconds. Aim to finish your best attempt
+      within 1350 seconds. At 1500 seconds no new tool calls are allowed, leaving a margin for
+      the final answer. Once the device reports the episode is over or you receive a stop reminder,
+      immediately return a brief final answer, even if the task is incomplete. Do not wait for
+      a success signal.'
+    config:
+      hooks:
+        PostToolUse:
+        - hooks:
+          - command: "python3 -I -c 'import json,pathlib,time\np=pathlib.Path('\"'\"'/tmp/m2a-session-clock'\"\
+              '\"')\nif p.is_file():\n t=time.monotonic()-float(p.read_text())\n if t>=900:\n\
+              \  hint='\"'\"'Budget reminder: return a short final answer immediately, even if\
+              \ incomplete. Do not call more tools.'\"'\"' if t>=1350 else '\"'\"'Budget reminder:\
+              \ you have less than '\"'\"'+str(int(1350-t)+1)+'\"'\"' seconds of working time\
+              \ left. Finish your best attempt and respond within that time.'\"'\"'\n  print(json.dumps({'\"\
+              '\"'hookSpecificOutput'\"'\"':{'\"'\"'hookEventName'\"'\"':'\"'\"'PostToolUse'\"\
+              '\"','\"'\"'additionalContext'\"'\"':hint}}))\n'"
+            timeout: 5
+            type: command
+        PreToolUse:
+        - hooks:
+          - command: "python3 -I -c 'import json,pathlib,time\np=pathlib.Path('\"'\"'/tmp/m2a-session-clock'\"\
+              '\"')\nif not p.exists():p.write_text(str(time.monotonic()))\nt=time.monotonic()-float(p.read_text())\n\
+              hint='\"'\"'The allotted working time has ended. Give your final answer now, even\
+              \ if your task is incomplete. Do not call more tools.'\"'\"'\nif t>=1500:\n print(json.dumps({'\"\
+              '\"'hookSpecificOutput'\"'\"':{'\"'\"'hookEventName'\"'\"':'\"'\"'PreToolUse'\"\
+              '\"','\"'\"'permissionDecision'\"'\"':'\"'\"'deny'\"'\"','\"'\"'permissionDecisionReason'\"\
+              '\"':hint}}))\n'"
+            timeout: 5
+            type: command
+        SessionStart:
+        - hooks:
+          - command: 'python3 -I -c ''import time,pathlib
+
+              p=pathlib.Path(''"''"''/tmp/m2a-session-clock''"''"'')
+
+              if not p.exists():p.write_text(str(time.monotonic()))
+
+              '''
+            timeout: 5
+            type: command
+    disable_web_search: true
+    disallowed_tools: Agent,Task
+    max_thinking_tokens: 1024
+    max_turns: 150
+    skip_install: true
+    version: 2.1.332
+  model_api_format: anthropic_messages
+  model_api_key_name: DEEPSEEK_API_KEY
+  model_name: deepseek/deepseek-v4.1-flash
+  name: claude-code
+  override_setup_timeout_sec: 120
+  override_timeout_sec: 1800
+environment:
+  type: docker
+  delete: true
+  extra_docker_compose:
+  - host.yaml
+retry:
+  max_retries: 0
+

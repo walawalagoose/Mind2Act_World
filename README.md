@@ -28,6 +28,10 @@ https://github.com/user-attachments/assets/d83241f1-bab5-4015-8894-484402551eca
 
 Mind2Act World evaluates memory, physical execution, and tasks that require both.
 
+## Harbor reference runner
+
+This fork adds a [standalone Claude Code reference and reproduction guide](harbor-reference/README.md) for the [Mind2Act World adapter](https://github.com/harbor-index/adapters/pull/95). Run the offline score check first. The live comparison uses the same device SDK, prompts, timing hooks and task budgets on both sides.
+
 ## 📰 News
 
 - **2026-11-29** — **[Mind2Act Mini World](docs/mini-world.md)** is open-sourced with [1,200 training episodes](https://huggingface.co/datasets/Mind2Act-World/Mind2Act-Mini-Train) and [720 Clean + Random evaluation episodes](https://huggingface.co/datasets/Mind2Act-World/Mind2Act-Mini-Assets) across 8 tasks (`M1, M2, DR1, PR1, CP02, CP05, CP06, CP10`) and all 3 difficulty tiers.

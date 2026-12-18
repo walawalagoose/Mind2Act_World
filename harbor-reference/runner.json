@@ -1,0 +1,86 @@
+{
+  "cli_flags": [
+    "--settings",
+    "/tmp/claude-code-settings/settings.json",
+    "--max-turns",
+    "150",
+    "--allowedTools",
+    "Bash,Read,Write,Edit",
+    "--disallowedTools",
+    "Agent,Task,WebSearch,WebFetch",
+    "--permission-mode=bypassPermissions",
+    "--append-system-prompt",
+    "Time management: this session has a hard wall limit of 1800 seconds and 150 turns. A clock will send reminders after 900 seconds. Aim to finish your best attempt within 1350 seconds. At 1500 seconds no new tool calls are allowed, leaving a margin for the final answer. Once the device reports the episode is over or you receive a stop reminder, immediately return a brief final answer, even if the task is incomplete. Do not wait for a success signal."
+  ],
+  "images": {
+    "client": {
+      "id": "sha256:003e73953cf512974fd93e091a000e6b9eca5b5332d3e1ca42288e063cb80dc1",
+      "tag": "m2a-client:e259d15-v107-final-20261211"
+    },
+    "sim": {
+      "tag": "m2a-sim:isaac51-v107-harbor-r2",
+      "id": "sha256:5fa864ff661c11983556ff883e0d5ff2beb49870c01248f8b69b1b5eff676eaa"
+    }
+  },
+  "max_output_tokens": 8192,
+  "prompt_hashes": {
+    "PR1/easy": "30b6120a97466fd99c6174cdf253356f50b13e8eacbb6fb7e54638987a2c459a",
+    "DR2/easy": "be2f8688119047a68f617f683f07ef74486e3d4fdfc4ebd58e9f3ba5df6c65f9",
+    "DR2/hard": "9401e6e2036b74f9e69d7ea605cf0a95db0a22018f2f338fb4bee5be6e1eb192",
+    "E2/easy": "8c94a175d97997144062658325b9dcc1d077680138afc922c6310bac0d52054b",
+    "PR2/medium": "06b3b39a8bc5568092ae6be9ee79dc6769f4512d483092ca8b26f909c3278872"
+  },
+  "requested_model": "deepseek-v4.1-flash",
+  "returned_model": "deepseek-v4-1-flash-261017",
+  "selection": [
+    {
+      "cell": "PR1/easy",
+      "instance_id": "PR1_easy_episode_0001",
+      "spec_sha256": "97e516728cca733a28349ba1832d92ea14e3cf2e2be896c2c76a1c8041cbb53b",
+      "runtime_spec_sha256": "97e516728cca733a28349ba1832d92ea14e3cf2e2be896c2c76a1c8041cbb53b",
+      "checksum": "e3b6ee2b394e65c38a24ef10afa6a78f9040c43519f9b64ae9caa4d994e704bf"
+    },
+    {
+      "cell": "DR2/easy",
+      "instance_id": "FR2_easy_04b22660b7bed93b",
+      "spec_sha256": "79966442c987e5355fdfc847a0b3b5c7c491f209f599b805f906b149c9db4fd9",
+      "runtime_spec_sha256": "79966442c987e5355fdfc847a0b3b5c7c491f209f599b805f906b149c9db4fd9",
+      "checksum": "09760d2a0e5b106d748dd42035e296b8c30cd0b308780ede53cd0f633a50d03c"
+    },
+    {
+      "cell": "DR2/hard",
+      "instance_id": "FR2_hard_1165832d61465a51",
+      "spec_sha256": "20fd0e52dda569e2d7471002bff9c0372cb202fcf9b60783267e0e41c6356a91",
+      "runtime_spec_sha256": "20fd0e52dda569e2d7471002bff9c0372cb202fcf9b60783267e0e41c6356a91",
+      "checksum": "6f8553c865c724cdc0a5bf168f4cbf735508848f1436b857dd5443acef794950"
+    },
+    {
+      "cell": "E2/easy",
+      "instance_id": "e2-arithmetic-easy-2003-d7bbc2e33a13",
+      "spec_sha256": "865c6ccdf27e4263074768b6fe23485d523e52decf0ace9a6ba6e1bb6c2db553",
+      "runtime_spec_sha256": "865c6ccdf27e4263074768b6fe23485d523e52decf0ace9a6ba6e1bb6c2db553",
+      "checksum": "c690fb3a252e04bb73c9ddd2371afa8e27ea6770be379d5d098252832a19ed50"
+    },
+    {
+      "cell": "PR2/medium",
+      "instance_id": "PR2_medium_episode_0006",
+      "spec_sha256": "48d7a89468ec589713615e43ced72405aba347e126861b63575e3157f9f92976",
+      "runtime_spec_sha256": "48d7a89468ec589713615e43ced72405aba347e126861b63575e3157f9f92976",
+      "checksum": "121bbec22176228a854078ed760c04ab915a5bef778cbeab603f1e391a24b431"
+    }
+  ],
+  "sidecar": "harbor-prebuilt:harbor-docker-egress-control-sidecar--c08979aaa1949ff7",
+  "sim_env": {
+    "HOME": "/tmp/home",
+    "M2A_ALLOW_JOINTS": "0",
+    "M2A_CACHE_ROOT": "/tmp/m2a-cache",
+    "M2A_PHYSICS_TICKS": "",
+    "MIND2ACT_PUBLIC_RENDER_PROFILE": "native",
+    "TMPDIR": "/tmp",
+    "XDG_CACHE_HOME": "/tmp/home/.cache",
+    "XDG_CONFIG_HOME": "/tmp/home/.config",
+    "XDG_DATA_HOME": "/tmp/home/.local/share"
+  },
+  "template": "36e8107d3433d8b71fe5a22c9a1d5ebfe2d65bbe4f0993924d4776e7e174ac67",
+  "settings_sha256": "337c8ea9ca13d4003e9cf2fce3f721c610f0a85b53f76d90ee54e6a8d1dcffd7"
+}
