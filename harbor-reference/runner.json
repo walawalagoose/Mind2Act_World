@@ -14,12 +14,12 @@
   ],
   "images": {
     "client": {
-      "id": "sha256:003e73953cf512974fd93e091a000e6b9eca5b5332d3e1ca42288e063cb80dc1",
-      "tag": "m2a-client:e259d15-v107-final-20261211"
+      "tag": "m2a-client:e259d15-v107-harbor-r3",
+      "id": "sha256:fa3a2e3b554fce0121e5b68e82109505be0610dbc3f1a303aca637fdee7ff02b"
     },
     "sim": {
-      "tag": "m2a-sim:isaac51-v107-harbor-r2",
-      "id": "sha256:5fa864ff661c11983556ff883e0d5ff2beb49870c01248f8b69b1b5eff676eaa"
+      "tag": "m2a-sim:isaac51-v107-harbor-r3",
+      "id": "sha256:5b452bc8980dc3cb4d09d8126405c8622de9486e3fd0e44de85aacf9ae73ae62"
     }
   },
   "max_output_tokens": 8192,
