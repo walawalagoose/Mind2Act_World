@@ -79,9 +79,7 @@ def prepare(item):
     require(row["task"] + "/" + row["difficulty"] == item["cell"], "wrong cell")
     row = dict(row, spec=row.get("runtime_spec", row["spec"]))
     spec = DATA / row["spec"]
-    require(
-        spec.resolve().is_relative_to(DATA) and sha(spec) == item["runtime_spec_sha256"], "layout drift"
-    )
+    require(spec.resolve().is_relative_to(DATA) and sha(spec) == item["runtime_spec_sha256"], "layout drift")
     text = read(spec)["config"]["instruction"].strip()
     t = RUNTIME / "harbor/template/instruction.md"
     require(sha(t) == recipe["template"], "unexpected instruction template")
@@ -236,9 +234,7 @@ def native(out, ctx, gpu, net, ip, cred, token):
                 "-e",
                 "EGRESS_CONTROL_INITIAL_ALLOWED_HOSTS=simulator model-gateway",
                 "--mount",
-                "type=bind,source="
-                + str(P / "gost.yaml")
-                + ",target=/opt/egress-sidecar/gost.yaml,readonly",
+                "type=bind,source=" + str(P / "gost.yaml") + ",target=/opt/egress-sidecar/gost.yaml,readonly",
                 "--entrypoint",
                 "/opt/egress-sidecar/entrypoint.sh",
                 sidecar,
@@ -506,9 +502,7 @@ def harbor(out, ctx, gpu, net, ip, cred, token):
     (result,) = (out / "jobs/trial").glob("*/result.json")
     r = read(result)
     # Harbor can report AgentTimeoutError and a valid end-state score in the same trial.
-    require(
-        r["reward_valid"] and r["verifier_environment_mode"] == "separate", "missing valid Harbor reward"
-    )
+    require(r["reward_valid"] and r["verifier_environment_mode"] == "separate", "missing valid Harbor reward")
     require(r["task_checksum"] == ctx["checksum"], "task checksum mismatch")
     path = result.parent / "artifacts/simulation"
     g = read(result.parent / "verifier/grade.json")
@@ -530,9 +524,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ("data", "tasks", "runtime"):
         parser.add_argument("--" + key, type=Path, required=True)
-    parser.add_argument(
-        "--check", action="store_true", help="verify public manifests and instructions only"
-    )
+    parser.add_argument("--check", action="store_true", help="verify public manifests and instructions only")
     parser.add_argument("--gpu", type=int, default=0)
     parser.add_argument("--side", choices=["original", "harbor"])
     parser.add_argument("--cell", choices=[i["cell"] for i in recipe["selection"]])
@@ -600,7 +592,7 @@ def main():
             valid=True,
             execution=flags,
             returned_models=ids,
-            dated_model_matches=(ids == [recipe["returned_model"]]),
+            observed_deployment=(len(ids) == 1 and ids[0] in recipe["observed_models"]),
             task_observed=any(e.get("task_in_request") for e in done),
             clock_notice=any(e.get("clock_reminder") for e in done),
             clock_limit=any(e.get("clock_limit") for e in done),
@@ -608,7 +600,7 @@ def main():
         )
         write(dst / "score.json", z)
         print(json.dumps(z))
-        if not z["dated_model_matches"] or not z["task_observed"]:
+        if not z["observed_deployment"] or not z["task_observed"]:
             print(
                 "Keep the valid score. Flag this trial for protocol review before pooling.", file=sys.stderr
             )

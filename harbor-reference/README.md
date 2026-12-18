@@ -11,7 +11,7 @@ python3 -I -B verify_results.py "$EVIDENCE"
 python3 -I -B verify_results.py "$EVIDENCE" --datasets "$DATASETS"
 ```
 
-This recomputes scores, sample SEM, range overlap and token costs, checks matched input fingerprints, checks stage order within each source batch and verifies the 90 oracle and 90 nop records plus a forced timeout. The optional dataset check compares the published manifest digests with the job locks, hashes the replay files and compares the five task directories byte for byte. All checks operate on recorded evidence.
+This recomputes scores, sample SEM, range overlap and token costs, checks matched input fingerprints, checks stage order within each source batch and verifies 90 oracle outcomes, 90 nop outcomes, a forced timeout and five paired SDK controls. The optional dataset check compares the published manifest digests with the job locks, hashes the replay files and compares the five task directories byte for byte. All checks operate on recorded evidence.
 
 ## Reproduce the interface
 
@@ -36,10 +36,26 @@ The reference invokes Claude Code in `/app` outside Harbor. It writes the same s
 
 ## Matched protocol
 
-- The five instances are PR1/easy, DR2/easy, DR2/hard, E2/easy and PR2/medium. For a new experiment use one paired check, one scored repetition on both sides and two more scored repetitions on both sides. Use fresh sessions and simulators. Keep the same images and prompt throughout.
+- The five instances are PR1/easy, DR2/easy, DR2/hard, E2/easy and PR2/medium. For a new experiment use a paired check, one full repetition on both sides, then extend to three and finally six scored repetitions on both sides. Use fresh sessions and simulators. Keep the same images and prompt throughout.
 - Both clients run Claude Code 2.1.332, with 150 turns and 1,800 seconds per session. SessionStart starts the monotonic clock. PostToolUse sends reminders from 900 seconds and asks for the final answer from 1,350 seconds. PreToolUse denies new calls from 1,500 seconds. The appended time-management text and exact hooks are in the config.
-- Request `deepseek-v4.1-flash` through 2077 AI. The scored sessions returned `deepseek-v4-1-flash-261017`. Check the returned ID on every trial because the alias can change. The CLI thinking setting was 1,024 tokens. The observed Messages requests used adaptive thinking with high effort, a maximum of 8,192 output tokens and provider defaults for temperature and top-p. No reproducible provider seed was available.
-- A valid outcome keeps its score, including zero, a policy stop or a valid time or turn-limit stop. Inspect `score.json` for the actual termination, execution settings and served model. Record attempts without a valid outcome separately. Keep protocol mismatches visible and stratify by returned deployment. A missing result needs investigation before a retry.
-- The submitted five were selected retrospectively. The report groups the first three scored repetitions in each instance's initial batch by ordinal. Each group gives all five tasks equal weight on a 0–100 scale. The sample SEM is the sample standard deviation of the three group means divided by the square root of three. The range criterion compares their inclusive minima and maxima. This is a diagnostic comparison across three batches, with no claim of deterministic replay.
+- Request `deepseek-v4.1-flash` through 2077 AI. Keep each pair on the same served ID. The provider alias resolved to different deployments over time. The recorded IDs are in `runner.json` and the per-session results. The CLI thinking setting was 1,024 tokens. The observed Messages requests used adaptive thinking with high effort, a maximum of 8,192 output tokens and provider defaults for temperature and top-p. No reproducible provider seed was available.
+- A valid outcome keeps its score, including zero, a policy stop or a valid time or turn-limit stop. Inspect `score.json` for the actual termination, execution settings and served model. Record attempts without a valid outcome separately. Record protocol mismatches separately. Pair within the same deployment. A missing result needs investigation before a retry.
+- The five-instance comparison is retrospective. Within the formal runs for each instance, use the first six eligible pairs in chronological order. Match the original and Harbor trials on the source batch, source round, instance, served ID and configuration. Preserve the first valid outcome for each scheduled side. The pair carries its original identifiers in the evidence. The ten check sessions stay separate.
+- Group by eligible repetition number across five source batches. Each group gives the five instances equal weight on a 0-100 scale. Sample SEM is the sample standard deviation of the six group means divided by the square root of six. Compare the inclusive ranges. This is a service-level estimate for the five instances.
+
+## Check the ordinary device interface
+
+The paired SDK controls replace the model with the same fixed action inputs in two fresh simulators on one GPU per pair. Both use the normal agent settings. Read the public state and three cameras, then split the public rows into consecutive blocks of at most 300. For each block use the following SDK call in the isolated client. The host supplies only the numerical targets for this control. No solution directory is mounted in the client.
+
+```python
+from device_sdk import DualArm
+
+DualArm().execute_joint_trajectory(
+    [row[:6] + row[7:13] for row in block],
+    [[row[6], row[13]] for row in block],
+)
+```
+
+Compare termination, ticks, score, state after each call and the separate Harbor reward. These deterministic checks exercise the ordinary trajectory endpoint with replay disabled. They do not enter the model means.
 
 The model trials used the same simulator build on both sides. The current build adds an execution receipt for the joint switch, client binding and physics settings. The new scene release changes only P2 among the 90 layouts. No P2 task is in the comparison. See the evidence summary for the measured and current image IDs.

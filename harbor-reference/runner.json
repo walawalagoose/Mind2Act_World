@@ -31,7 +31,6 @@
     "PR2/medium": "06b3b39a8bc5568092ae6be9ee79dc6769f4512d483092ca8b26f909c3278872"
   },
   "requested_model": "deepseek-v4.1-flash",
-  "returned_model": "deepseek-v4-1-flash-261017",
   "selection": [
     {
       "cell": "PR1/easy",
@@ -82,5 +81,10 @@
     "XDG_DATA_HOME": "/tmp/home/.local/share"
   },
   "template": "36e8107d3433d8b71fe5a22c9a1d5ebfe2d65bbe4f0993924d4776e7e174ac67",
-  "settings_sha256": "337c8ea9ca13d4003e9cf2fce3f721c610f0a85b53f76d90ee54e6a8d1dcffd7"
+  "settings_sha256": "337c8ea9ca13d4003e9cf2fce3f721c610f0a85b53f76d90ee54e6a8d1dcffd7",
+  "observed_models": [
+    "deepseek-v4-1-flash-260910",
+    "deepseek-v4-1-flash-261017",
+    "deepseek-v4-1-flash-261214"
+  ]
 }

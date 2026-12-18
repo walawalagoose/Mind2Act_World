@@ -50,21 +50,26 @@ def compare(root):
     ids = set()
     for side in ("original", "harbor"):
         trials = read(root / (side + "_parity") / "trials.json")
-        require(len(trials) == 20, "expected a paired check and three repetitions")
+        require(len(trials) == 35, "expected a paired check and six repetitions for each of five instances")
         by_key = {}
         usage = Counter()
         for t in trials:
             i = t["id"]
             key = (t["repetition"], t["cell"])
-            require(i not in ids and key not in by_key and key[0] in range(4) and key[1] in cells, i)
+            require(i not in ids and key not in by_key and key[0] in range(7) and key[1] in cells, i)
             ids.add(i)
             by_key[key] = t
             select = items[key[1]]
-            require(t["batch"] == report["source_batches"][key[1]], i)
+            require([t["batch"], t["source_round"]] == report["source_batches"][key[1]][key[0]], i)
             require(t["phase"] == ("check" if key[0] == 0 else "scored"), i)
             require(t["side"] == side and t["valid"] is True and 0 <= t["score"] <= 100, i)
             require(t["agent"] == report["agent"] and t["model"] == cfg["requested_model"], i)
-            require(t["returned_models"] == [cfg["returned_model"]] == [report["model"]], i)
+            require(
+                report["model"] == cfg["requested_model"]
+                and len(t["returned_models"]) == 1
+                and t["returned_models"][0] in cfg["observed_models"],
+                i,
+            )
             require(
                 t["instance_id"] == select["instance_id"]
                 and t["runtime_spec_sha256"] == select["runtime_spec_sha256"],
@@ -84,7 +89,7 @@ def compare(root):
         equal(usd(usage), totals["estimated_usd"], side + " cost")
         require(usage == Counter(totals["usage_including_checks"]), side + " usage")
         values = []
-        for j in range(1, 4):
+        for j in range(1, 7):
             group = read(results / f"result_{side}_trial{j}.json")
             expected = {by_key[j, c]["id"] for c in cells}
             require(
@@ -101,7 +106,7 @@ def compare(root):
             equal(score, group["score"], "task mean")
             equal(score, totals["runs"][j - 1], "round score")
             values.append(score)
-        require(len(totals["runs"]) == 3, side)
+        require(len(totals["runs"]) == 6, side)
         avg = statistics.mean(values)
         sem = statistics.stdev(values) / math.sqrt(len(values))
         equal(avg, totals["mean"], "mean")
@@ -109,7 +114,7 @@ def compare(root):
         bounds[side] = [min(values), max(values)]
         require(bounds[side] == totals["range"], "reported range")
         for cell in cells:
-            scores = [by_key[j, cell]["score"] for j in (1, 2, 3)]
+            scores = [by_key[j, cell]["score"] for j in range(1, 7)]
             matches = report["by_cell"][cell]
             require(scores == matches[side], cell)
             equal(statistics.mean(scores), matches[side + "_mean"], cell)
@@ -118,6 +123,8 @@ def compare(root):
         y = entries["harbor"][k]
         for field in [
             "batch",
+            "source_round",
+            "returned_models",
             "instance_id",
             "physics_ticks",
             "system_sha256",
@@ -130,11 +137,30 @@ def compare(root):
         ]:
             require(x[field] == y[field], f"{k} {field}")
     trials = [r for e in entries.values() for r in e.values()]
-    for batch in set(report["source_batches"].values()):
+    require(report["number_of_runs"] == 6 and len(ids) == 70, "paired sample size")
+    names = Counter(
+        t["returned_models"][0] for t in trials if t["side"] == "harbor" and t["phase"] == "scored"
+    )
+    require(names == Counter(report["served_pairs"]), "responses per deployment")
+    for field in ("tools_sha256", "system_sha256", "decoding", "model"):
+        require(len({json.dumps(t[field], sort_keys=True) for t in trials}) == 1, field)
+    for side, records in entries.items():
+        for cell in cells:
+            ordered = [records[(i, cell)] for i in range(7)]
+            require(len({(t["batch"], t["source_round"]) for t in ordered}) == 7, cell)
+            require(len({t["physics_ticks"] for t in ordered}) == 1, cell)
+            for earlier, later in zip(ordered, ordered[1:]):
+                require(
+                    datetime.fromisoformat(earlier["ended_at"])
+                    <= datetime.fromisoformat(later["started_at"]),
+                    f"chronology {side} {cell}",
+                )
+    for batch in {t["batch"] for t in trials}:
         part = [t for t in trials if t["batch"] == batch]
-        for a in range(3):
-            end = max(datetime.fromisoformat(t["ended_at"]) for t in part if t["repetition"] == a)
-            start = min(datetime.fromisoformat(t["started_at"]) for t in part if t["repetition"] == a + 1)
+        stages = sorted({t["source_round"] for t in part})
+        for a, b in zip(stages, stages[1:]):
+            end = max(datetime.fromisoformat(t["ended_at"]) for t in part if t["source_round"] == a)
+            start = min(datetime.fromisoformat(t["started_at"]) for t in part if t["source_round"] == b)
             require(end <= start, f"stage order in batch {batch}")
     failures = read(results / "infrastructure.json")
     for t in failures:
@@ -145,9 +171,7 @@ def compare(root):
     hi = min(r[1] for r in bounds.values())
     require([lo, hi] == report["range_intersection"], "intersection")
     print(f"Observed overlap: {lo <= hi}. Reference cost: {costs:.5f} USD including failed attempts.")
-    print(
-        "Harbor sessions with clock reminders:", sum(t["clock_notice"] for t in entries["harbor"].values())
-    )
+    print("Harbor sessions with clock reminders:", sum(t["clock_notice"] for t in entries["harbor"].values()))
     return entries["harbor"]
 
 
@@ -171,9 +195,7 @@ def controls(root, harbor, datasets):
             require(t["kind"] == kind and t["valid"] is True and t["reward_valid"] is True, c)
             require(t["verifier_environment_mode"] == "separate", c)
             require(
-                all(
-                    t[k] == ref[k] for k in ("task_digest", "task_checksum", "instance_id", "physics_ticks")
-                ),
+                all(t[k] == ref[k] for k in ("task_digest", "task_checksum", "instance_id", "physics_ticks")),
                 c,
             )
             require(0 <= t["score"] <= 100 and 0 <= t["ticks"] <= t["physics_ticks"], c)
@@ -221,12 +243,71 @@ def controls(root, harbor, datasets):
     print("Verified 90 perfect replays, 90 scored nop trials and one valid timeout.")
 
 
+def device_controls(root, harbor):
+    controls = read(root / "oracle" / "sdk.json")
+    pairs = controls["pairs"]
+    require(
+        len(pairs) == 5 and {t["cell"] for t in pairs} == {r["cell"] for r in harbor.values()}, "SDK controls"
+    )
+    replay = {t["cell"]: t for t in read(root / "oracle" / "trials.json")}
+    for row in pairs:
+        cell = row["cell"]
+        task = replay[cell]
+        x, y = row["standalone"], row["harbor"]
+        require(row["same_gpu"] and row["initial_state_equal"] and row["public_spec_equal"], cell)
+        require(
+            x["public_spec_sha256"] == y["public_spec_sha256"]
+            and x["initial_state_sha256"] == y["initial_state_sha256"],
+            cell,
+        )
+        require(row["instance_id"] == task["instance_id"] and row["rows_sha256"] == task["rows_sha256"], cell)
+        require(
+            row["rows"] * 4 == task["recorded_ticks"]
+            and sum(row["chunk_lengths"]) == row["rows"]
+            and all(0 < t <= 300 for t in row["chunk_lengths"]),
+            cell,
+        )
+        require(
+            x["valid"] and y["valid"] and x["termination"] == y["termination"] == task["termination"], cell
+        )
+        require(x["score"] == y["score"] == task["score"] and x["ticks"] == y["ticks"] == task["ticks"], cell)
+        require(y["task_checksum"] == task["task_checksum"], cell)
+        equal(y["reward"] * 100, y["score"], cell)
+        cfg = row["execution"]
+        require(
+            cfg["allow_joints"] is False
+            and cfg["physics_ticks_override"] is None
+            and cfg["bind_agent_ip"] is True,
+            cell,
+        )
+        require(
+            x["physics_ticks"]
+            == y["physics_ticks"]
+            == cfg["effective_physics_ticks"]
+            == cfg["task_physics_ticks"]
+            == task["physics_ticks"],
+            cell,
+        )
+        require(set(row["camera_checks"]) == {"head", "left_wrist", "right_wrist"}, cell)
+        for c, d in row["camera_checks"].items():
+            require(d["pixels_equal"] == (x["initial_rgb_sha256"][c] == y["initial_rgb_sha256"][c]), cell)
+            require(0 <= d["downsampled_mae_0_255"] <= 255, cell)
+        require(
+            row["max_abs_initial_joint_and_gripper_error"] == 0
+            and len(row["max_abs_joint_and_gripper_error_per_chunk"]) == len(row["chunk_lengths"]),
+            cell,
+        )
+    print("Verified five matched SDK controls on the ordinary trajectory endpoint.")
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("evidence", type=Path, help="Path to adapters/mind2act in the evidence repository")
     p.add_argument("--datasets", type=Path, help="Path to datasets/ in the tasks repository")
     args = p.parse_args()
-    controls(args.evidence, compare(args.evidence), args.datasets)
+    harbor = compare(args.evidence)
+    controls(args.evidence, harbor, args.datasets)
+    device_controls(args.evidence, harbor)
 
 
 if __name__ == "__main__":
