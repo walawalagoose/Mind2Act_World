@@ -34,7 +34,8 @@ def require(ok, message):
 cfg = yaml.safe_load((P / "config.yaml").read_text())
 agent = cfg["agents"][0]
 recipe = read(P / "runner.json")
-imgs = recipe["images"]
+deployment = read(P / "deployment.json")
+imgs = deployment["images"]
 sidecar = recipe["sidecar"]
 CLI_FLAGS = recipe["cli_flags"]
 model = recipe["requested_model"]
@@ -95,6 +96,8 @@ def prepare(item):
         "mount disagreement",
     )
     opts = yaml.safe_load(compose)["services"]["simulator"]["environment"]
+    verifier = tomllib.loads((task / "task.toml").read_text())["verifier"]
+    require(verifier["env"]["ROBOT_EXPECT_JOINTS"] == "0", "unsafe verifier authorization")
     require(opts["M2A_ALLOW_JOINTS"] == "0" and opts["M2A_PHYSICS_TICKS"] == "", "unsafe replay controls")
     require(
         yaml.safe_load(compose)["services"]["simulator"]["image"] == imgs["sim"]["tag"],
@@ -107,7 +110,7 @@ def prepare(item):
     )
     settings = (json.dumps(agent["kwargs"]["config"], indent=2, ensure_ascii=False) + "\n").encode()
     require(hashlib.sha256(settings).hexdigest() == recipe["settings_sha256"], "clock settings drift")
-    return dict(row=row, prompt=prompt, task=task, checksum=item["checksum"])
+    return dict(row=row, prompt=prompt, task=task, checksum=deployment["checksums"][item["cell"]])
 
 
 def docker(*args, timeout=70, env=None, check=True):
@@ -163,7 +166,7 @@ def native(out, ctx, gpu, net, ip, cred, token):
     security = ["--cap-drop=ALL", "--security-opt=no-new-privileges:true"]
     host = host_config(gpu)
     spec = ctx["row"]
-    env = {**os.environ, "M2A_TOKEN": token, "ANTHROPIC_AUTH_TOKEN": cred}
+    env = {**os.environ, "M2A_TOKEN": token, "ROBOT_DEVICE_TOKEN": token, "ANTHROPIC_AUTH_TOKEN": cred}
     env_flags = lambda o: sum((["-e", k + "=" + v] for k, v in o.items()), [])
 
     def start(name, extra):
@@ -264,7 +267,7 @@ def native(out, ctx, gpu, net, ip, cred, token):
                 "container:" + proxy,
                 *security,
                 "-e",
-                "M2A_TOKEN",
+                "ROBOT_DEVICE_TOKEN",
                 "-e",
                 "ROBOT_DEVICE_URL=http://simulator:8765",
                 "-e",
@@ -458,13 +461,13 @@ assert int(next(l.split(':',1)[1].strip() for l in open('/proc/self/status') if 
 def harbor(out, ctx, gpu, net, ip, cred, token):
     home = out / "host"
     home.mkdir()
-    host = host_config(gpu)
+    # The task owns the simulator mount and device reservation.
+    host = {"services": {"main": {"cap_drop": ["ALL"], "security_opt": ["no-new-privileges:true"]}}}
     host["networks"] = {"default": {"internal": True}, "model-api-egress": {"external": True, "name": net}}
     host["services"]["harbor-docker-egress-control-sidecar"] = {
         "networks": ["default", "model-api-egress"],
         "extra_hosts": {"model-gateway": ip},
     }
-    host["services"]["simulator"]["environment"] = {"M2A_ALLOW_JOINTS": "0", "M2A_PHYSICS_TICKS": ""}
     write(out / "host.yaml", host)
     trial = dict(cfg)
     trial.pop("datasets")
@@ -483,6 +486,8 @@ def harbor(out, ctx, gpu, net, ip, cred, token):
         XDG_CONFIG_HOME=str(home / ".config"),
         DOCKER_CONFIG=str(home / "docker"),
         M2A_TOKEN=token,
+        M2A_DATA_VOLUME=os.environ["M2A_DATA_VOLUME"],
+        M2A_GPU_ID=str(gpu),
         M2A_ALLOW_JOINTS="0",
         M2A_ORACLE_PHYSICS_TICKS="",
         DEEPSEEK_API_KEY=cred,
@@ -507,7 +512,9 @@ def harbor(out, ctx, gpu, net, ip, cred, token):
     path = result.parent / "artifacts/simulation"
     g = read(result.parent / "verifier/grade.json")
     require(
-        g["outcome"] == read(path / "outcome.json")
+        g["expected_joints"] == "0"
+        and g["execution"]["allow_joints"] is False
+        and g["outcome"] == read(path / "outcome.json")
         and g["reward"] == r["verifier_result"]["rewards"]["reward"],
         "grade mismatch",
     )
@@ -548,6 +555,15 @@ def main():
     require(not dst.exists(), "output exists")
     for image in [imgs[k]["tag"] for k in ("client", "sim")] + [sidecar]:
         docker("image", "inspect", image, "--format", "{{.Id}}")
+    if opts.side == "harbor":
+        volume = os.environ.get("M2A_DATA_VOLUME", "")
+        require(re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]+", volume), "source the prepared host exports")
+        info, = json.loads(docker("volume", "inspect", volume))
+        require(
+            info.get("Driver") == "local"
+            and info.get("Options") == {"type": "none", "o": "rbind,ro", "device": str(DATA)},
+            "the read-only Docker volume must match --data",
+        )
     secret = os.environ.pop("M2A_2077_KEY", None) or getpass.getpass("2077 API key: ")
     require(secret and not any(c.isspace() for c in secret), "missing provider key")
     dst.mkdir(parents=True)

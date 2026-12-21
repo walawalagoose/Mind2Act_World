@@ -1,0 +1,17 @@
+{
+  "images": {
+    "client": {
+      "tag": "m2a-client:e259d15-v107-harbor-r4"
+    },
+    "sim": {
+      "tag": "m2a-sim:isaac51-v107-harbor-r4"
+    }
+  },
+  "checksums": {
+    "PR1/easy": "6520a802c050fe8572313ba2e59a8ad10d483ec314ad3231c7dc5451babd055a",
+    "DR2/easy": "5036571d178c71ec4644c83677f3d7a4b57252d6e629eefc7ea7373731673786",
+    "DR2/hard": "059361588009510998cae76caa3fad5ffc33d78c03caf49f9dc3f88c4193cdca",
+    "E2/easy": "de606c4699958c14167cd4b5fce43ff3fbac3ce51b5d2a90c1573cbf1fe0605f",
+    "PR2/medium": "cb157d8e37039e3a29f2739d6ec9993e22d6aa774e8e16bc613ac7a6b77dbad6"
+  }
+}
